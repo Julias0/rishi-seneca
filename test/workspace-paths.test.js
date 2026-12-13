@@ -27,7 +27,7 @@ test("allow local paths and refuse sibling and symlink escapes", async t => {
     assert.ok(executeCommand("list_files", { path: "." }).includes("local"));
     for (const name of ["read_file", "list_files"]) {
         for (const target of ["../project-other", path.join(root, "project-other"), "link"]) {
-            assert.throws(() => executeCommand(name, { path: target }), /outside workspace/);
+            assert.equal(executeCommand(name, { path: target }).error.code, "OUTSIDE_WORKSPACE");
         }
     }
 });

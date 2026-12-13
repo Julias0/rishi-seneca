@@ -14,7 +14,7 @@ function workspacePath(input) {
         const canonical = fs.realpathSync(target);
         if (insideWorkspace(canonical)) return canonical;
     }
-    throw new Error('Path outside workspace');
+    throw Object.assign(new Error('Path outside workspace'), { code: 'OUTSIDE_WORKSPACE' });
 }
 
 // Use parametersJsonSchema (JSON Schema) so the API gets type: "object" at the root.
@@ -79,14 +79,25 @@ export const fileSystemFunctions = [
     // }
 ]
 
-export const executeCommand = (name, input) => {
-    if (name === "read_file") {
-        return fs.readFileSync(workspacePath(input.path), "utf8");
-    } else if (name === "list_files") {
-        return fs.readdirSync(workspacePath(input.path));
-    } else if (name === "present_directory") {
-        return `Current directory: ${workspace}`;
-    } else {
-        return "Command not found";
-    }
+function failure(code, message) {
+    return { error: { code, message } };
 }
+
+export const executeCommand = (name, input) => {
+    if (name === "present_directory") return `Current directory: ${process.cwd()}`;
+    if (name !== "read_file" && name !== "list_files") {
+        return failure("UNKNOWN_TOOL", "Unknown filesystem tool");
+    }
+    if (typeof input?.path !== "string" || !input.path.trim()) {
+        return failure("INVALID_ARGUMENT", "Provide a non-empty path string");
+    }
+
+    try {
+        return name === "read_file"
+            ? fs.readFileSync(workspacePath(input.path), "utf8")
+            : fs.readdirSync(workspacePath(input.path));
+    } catch (error) {
+        const code = error.code ?? "TOOL_ERROR";
+        return failure(code, "Unable to access the requested path");
+    }
+};
