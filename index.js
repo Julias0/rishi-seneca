@@ -59,6 +59,8 @@ const generateResponse = async (contents) => {
     return { text, memory, functionCalls };
 };
 
+const maxToolRounds = 10;
+
 while (true) {
     const answer = await input({
         message: "Type here...",
@@ -78,9 +80,15 @@ while (true) {
 
     let text = response.text;
     console.log(response);
-    if (response.functionCalls) {
+    if (response.functionCalls?.length) {
+        let rounds = 0;
         let newCommand = response.functionCalls[0];
         do {
+            if (rounds >= maxToolRounds) {
+                text = "Tool execution stopped after reaching the round limit.";
+                break;
+            }
+            rounds++;
             console.log('inside function calls', newCommand.name, newCommand.args);
             const result = executeCommand(newCommand.name, newCommand.args);
             console.log('result', result);
@@ -97,7 +105,7 @@ while (true) {
             
 
 
-            if (newResponse.functionCalls) {
+            if (newResponse.functionCalls?.length) {
                 newCommand = newResponse.functionCalls[0];
             } else {
                 newCommand = null;
