@@ -39,6 +39,7 @@ function parseResponseAndMemory(raw) {
     return { response: trimmed, memory: "" };
 }
 
+const replyFormat = 'Reply with one JSON line containing "response". Include "memory" only for a new, lasting preference, decision, or fact useful in future conversations. Skip greetings, one-off requests, secrets, and facts already recorded. Omit memory when nothing qualifies.';
 const generateResponse = async (contents) => {
     const response = await ai.models.generateContent({
         model: "gemini-2.5-pro",
@@ -53,7 +54,7 @@ const generateResponse = async (contents) => {
     const raw = response.text;
     const { response: text, memory } = raw ? parseResponseAndMemory(raw) : { response: null, memory: null };
 
-    if (memory != null) memoryService.add("assistantMemory", memory);
+    if (memory?.trim()) memoryService.add("assistantMemory", memory.trim());
     if (text != null) memoryService.add("assistantResponse", text);
 
     // Gemini needs the original model reply, including signed parts, before the tool results.
@@ -76,7 +77,7 @@ while (true) {
 
             The user has asked: ${answer}
 
-            When replying with text (not calling a tool), respond with exactly one line of valid JSON: {"response": "<your reply>", "memory": "<what to remember or empty string>"}. No markdown, no code fences.
+            ${replyFormat}
         `;
     const contents = [{ role: "user", parts: [{ text: prompt }] }];
     let current = await generateResponse(contents);
