@@ -76,36 +76,19 @@ while (true) {
         `
     ]);
 
-    let text = response.text;
-    console.log(response);
-    if (response.functionCalls) {
-        let newCommand = response.functionCalls[0];
-        do {
-            console.log('inside function calls', newCommand.name, newCommand.args);
-            const result = executeCommand(newCommand.name, newCommand.args);
-            console.log('result', result);
-            const newResponse = await generateResponse([
-                `
-                    You are given the following conversation history:
-                    ${memoryService.getHistory()}
-
-                    You are currently executing the following tool: ${newCommand.name} with the following arguments: ${JSON.stringify(newCommand.arguments)}
-                    The result of the tool execution is: ${result}
-                    When replying with text (not calling a tool), respond with exactly one line of valid JSON: {"response": "<your reply>", "memory": "<what to remember or empty string>"}. No markdown, no code fences.
-                `
-            ]);
-            
-
-
-            if (newResponse.functionCalls) {
-                newCommand = newResponse.functionCalls[0];
-            } else {
-                newCommand = null;
-                text = newResponse.text;
-            }
-
-        } while (newCommand);
+    let current = response;
+    while (current.functionCalls?.length) {
+        const results = current.functionCalls.map(({ name, args }) => ({
+            name,
+            args,
+            result: executeCommand(name, args),
+        }));
+        current = await generateResponse([
+            `Conversation history: ${memoryService.getHistory()}
+            Tool results in request order: ${JSON.stringify(results)}
+            Reply with one JSON line containing response and memory strings or call more tools.`
+        ]);
     }
-
+    const text = current.text;
     if (text != null) console.log(text);
 }
