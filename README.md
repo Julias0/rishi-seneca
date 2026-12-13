@@ -5,7 +5,7 @@ A CLI chatbot that speaks as **Seneca the Younger**—Stoic philosopher and deve
 ## Features
 
 - **Stoic persona** — Replies are guided by a system prompt in `SOUL.md`: concise, opinionated, and developer-savvy.
-- **Conversation memory** — Conversation messages still persist in `memory.txt`. Set `SENECA_MEMORY=true` to additionally extract and save model-generated notes. Disabling extraction leaves previous entries intact.
+- **Conversation memory** — Messages are logged to `memory.txt`. Seneca can also save a note for a lasting preference, decision, or useful fact. Routine exchanges need no note.
 - **Tool use** — The model can call:
   - `read_file` — read a file by path
   - `list_files` — list entries in a directory
@@ -50,7 +50,7 @@ Then type at the **Type here...** prompt. The assistant will reply and may invok
 | `services/memory.js` | In-memory history + append/load from `memory.txt` |
 | `services/response_format.js` | Zod schema and JSON schema for `{ response, memory }` |
 | `skills/file_system.js` | Tool definitions and `executeCommand` for read_file, list_files, present_directory |
-| `memory.txt` | Persisted conversation lines (created at runtime; ignored via `.gitignore` if you add it) |
+| `memory.txt` | Persisted conversation lines (created at runtime; ignored by Git) |
 | `.env` | `GEMINI_API_KEY` (not committed) |
 
 ## Dependencies
@@ -60,6 +60,10 @@ Then type at the **Type here...** prompt. The assistant will reply and may invok
 - `dotenv` — load `.env`
 - `zod` — response validation
 - `zod-to-json-schema` — (optional) schema conversion
+
+## Tests
+
+Run `npm ci` and `npm test` with Node 24. Tests run offline without a Gemini key.
 
 ## License
 

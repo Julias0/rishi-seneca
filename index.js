@@ -8,11 +8,6 @@ import dotenv from "dotenv";
 
 dotenv.config();
 
-const extractMemory = process.env.SENECA_MEMORY === "true";
-const replyFormat = extractMemory
-    ? 'Reply with one JSON line: {"response":"<reply>","memory":"<what to remember or empty string>"}'
-    : 'Reply with one JSON line: {"response":"<reply>"}. Omit memory.';
-
 const SOUL = fs.readFileSync("SOUL.md", "utf8");
 
 // The client gets the API key from the environment variable `GEMINI_API_KEY`.
@@ -44,6 +39,8 @@ function parseResponseAndMemory(raw) {
     return { response: trimmed, memory: "" };
 }
 
+const replyFormat = 'Reply with one JSON line containing "response". Include "memory" only for a new, lasting preference, decision, or fact useful in future conversations. Skip greetings, one-off requests, secrets, and facts already recorded. Omit memory when nothing qualifies.';
+
 const generateResponse = async (contents) => {
     const response = await ai.models.generateContent({
         model: "gemini-2.5-pro",
@@ -58,59 +55,51 @@ const generateResponse = async (contents) => {
     const raw = response.text;
     const { response: text, memory } = raw ? parseResponseAndMemory(raw) : { response: null, memory: null };
 
-    if (extractMemory && memory != null) memoryService.add("assistantMemory", memory);
+    if (memory?.trim()) memoryService.add("assistantMemory", memory.trim());
     if (text != null) memoryService.add("assistantResponse", text);
 
-    return { text, memory: extractMemory ? memory : null, functionCalls };
+    return { text, memory, functionCalls };
 };
+
+const maxToolRounds = 10;
 
 while (true) {
     const answer = await input({
         message: "Type here...",
     });
 
+    const history = memoryService.getHistory().join("\n");
     memoryService.add("userMessage", answer);
     const response = await generateResponse([
         `
             You are given the following conversation history:
-            ${memoryService.getHistory()}
+            ${history}
 
             The user has asked: ${answer}
 
-            When replying with text, ${replyFormat}
+            ${replyFormat}
         `
     ]);
 
-    let text = response.text;
-    console.log(response);
-    if (response.functionCalls) {
-        let newCommand = response.functionCalls[0];
-        do {
-            console.log('inside function calls', newCommand.name, newCommand.args);
-            const result = executeCommand(newCommand.name, newCommand.args);
-            console.log('result', result);
-            const newResponse = await generateResponse([
-                `
-                    You are given the following conversation history:
-                    ${memoryService.getHistory()}
-
-                    You are currently executing the following tool: ${newCommand.name} with the following arguments: ${JSON.stringify(newCommand.arguments)}
-                    The result of the tool execution is: ${result}
-                    When replying with text, ${replyFormat}
-                `
-            ]);
-            
-
-
-            if (newResponse.functionCalls) {
-                newCommand = newResponse.functionCalls[0];
-            } else {
-                newCommand = null;
-                text = newResponse.text;
-            }
-
-        } while (newCommand);
+    let current = response;
+    let rounds = 0;
+    while (current.functionCalls?.length) {
+        if (rounds >= maxToolRounds) {
+            current = { text: "Tool execution stopped after reaching the round limit." };
+            break;
+        }
+        rounds++;
+        const results = current.functionCalls.map(({ name, args }) => ({
+            name,
+            args: args ?? {},
+            result: executeCommand(name, args),
+        }));
+        current = await generateResponse([
+            `Conversation history: ${memoryService.getHistory()}
+            Tool results in request order: ${JSON.stringify(results)}
+            Call more tools if needed. Otherwise, ${replyFormat}`
+        ]);
     }
-
+    const text = current.text;
     if (text != null) console.log(text);
 }
