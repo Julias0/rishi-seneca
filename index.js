@@ -8,6 +8,11 @@ import dotenv from "dotenv";
 
 dotenv.config();
 
+const extractMemory = process.env.SENECA_MEMORY === "true";
+const replyFormat = extractMemory
+    ? 'Reply with one JSON line: {"response":"<reply>","memory":"<what to remember or empty string>"}'
+    : 'Reply with one JSON line: {"response":"<reply>"}. Omit memory.';
+
 const SOUL = fs.readFileSync("SOUL.md", "utf8");
 
 // The client gets the API key from the environment variable `GEMINI_API_KEY`.
@@ -53,10 +58,10 @@ const generateResponse = async (contents) => {
     const raw = response.text;
     const { response: text, memory } = raw ? parseResponseAndMemory(raw) : { response: null, memory: null };
 
-    if (memory != null) memoryService.add("assistantMemory", memory);
+    if (extractMemory && memory != null) memoryService.add("assistantMemory", memory);
     if (text != null) memoryService.add("assistantResponse", text);
 
-    return { text, memory, functionCalls };
+    return { text, memory: extractMemory ? memory : null, functionCalls };
 };
 
 while (true) {
@@ -72,7 +77,7 @@ while (true) {
 
             The user has asked: ${answer}
 
-            When replying with text (not calling a tool), respond with exactly one line of valid JSON: {"response": "<your reply>", "memory": "<what to remember or empty string>"}. No markdown, no code fences.
+            When replying with text, ${replyFormat}
         `
     ]);
 
@@ -91,7 +96,7 @@ while (true) {
 
                     You are currently executing the following tool: ${newCommand.name} with the following arguments: ${JSON.stringify(newCommand.arguments)}
                     The result of the tool execution is: ${result}
-                    When replying with text (not calling a tool), respond with exactly one line of valid JSON: {"response": "<your reply>", "memory": "<what to remember or empty string>"}. No markdown, no code fences.
+                    When replying with text, ${replyFormat}
                 `
             ]);
             

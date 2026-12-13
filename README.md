@@ -5,7 +5,7 @@ A CLI chatbot that speaks as **Seneca the Younger**—Stoic philosopher and deve
 ## Features
 
 - **Stoic persona** — Replies are guided by a system prompt in `SOUL.md`: concise, opinionated, and developer-savvy.
-- **Conversation memory** — Recent messages and “what to remember” are persisted to `memory.txt` and reused in context.
+- **Conversation memory** — Conversation messages still persist in `memory.txt`. Set `SENECA_MEMORY=true` to additionally extract and save model-generated notes. Disabling extraction leaves previous entries intact.
 - **Tool use** — The model can call:
   - `read_file` — read a file by path
   - `list_files` — list entries in a directory
