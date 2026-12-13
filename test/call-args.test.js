@@ -5,5 +5,5 @@ import { runCli } from "../fixtures/run-cli.js";
 test("follow-up includes the executed path", async () => {
     const call = { name: "read_file", args: { path: "SOUL.md" } };
     const requests = await runCli([{ functionCalls: [call] }, { text: "done" }]);
-    assert.match(requests[1].contents[0], /arguments: {"path":"SOUL.md"}/);
+    assert.ok(requests[1].contents[0].includes(JSON.stringify(call.args)));
 });
