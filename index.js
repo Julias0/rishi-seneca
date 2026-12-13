@@ -90,7 +90,7 @@ while (true) {
                     ${memoryService.getHistory()}
 
                     You are currently executing the following tool: ${newCommand.name} with the following arguments: ${JSON.stringify(newCommand.arguments)}
-                    The result of the tool execution is: ${result}
+                    The result of the tool execution is: ${JSON.stringify(result)}
                     When replying with text (not calling a tool), respond with exactly one line of valid JSON: {"response": "<your reply>", "memory": "<what to remember or empty string>"}. No markdown, no code fences.
                 `
             ]);

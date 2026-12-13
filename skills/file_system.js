@@ -62,14 +62,25 @@ export const fileSystemFunctions = [
     // }
 ]
 
-export const executeCommand = (name, input) => {
-    if (name === "read_file") {
-        return fs.readFileSync(input.path, "utf8");
-    } else if (name === "list_files") {
-        return fs.readdirSync(input.path);
-    } else if (name === "present_directory") {
-        return `Current directory: ${process.cwd()}`;
-    } else {
-        return "Command not found";
-    }
+function failure(code, message) {
+    return { error: { code, message } };
 }
+
+export const executeCommand = (name, input) => {
+    if (name === "present_directory") return `Current directory: ${process.cwd()}`;
+    if (name !== "read_file" && name !== "list_files") {
+        return failure("UNKNOWN_TOOL", "Unknown filesystem tool");
+    }
+    if (typeof input?.path !== "string" || !input.path.trim()) {
+        return failure("INVALID_ARGUMENT", "Provide a non-empty path string");
+    }
+
+    try {
+        return name === "read_file"
+            ? fs.readFileSync(input.path, "utf8")
+            : fs.readdirSync(input.path);
+    } catch (error) {
+        const code = error.code ?? "TOOL_ERROR";
+        return failure(code, "Unable to access the requested path");
+    }
+};
