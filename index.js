@@ -56,39 +56,50 @@ const generateResponse = async (contents) => {
     if (memory != null) memoryService.add("assistantMemory", memory);
     if (text != null) memoryService.add("assistantResponse", text);
 
-    return { text, memory, functionCalls, modelTurn: response.candidates?.[0]?.content };
+    // Gemini needs the original model reply, including signed parts, before the tool results.
+    const modelTurn = response.candidates?.[0]?.content;
+    return { text, memory, functionCalls, modelTurn };
 };
+
+const maxToolRounds = 10;
 
 while (true) {
     const answer = await input({
         message: "Type here...",
     });
 
+    const history = memoryService.getHistory().join("\n");
     memoryService.add("userMessage", answer);
-    const contents = [{ role: "user", parts: [{ text:
-        `
+    const prompt = `
             You are given the following conversation history:
-            ${memoryService.getHistory()}
+            ${history}
 
             The user has asked: ${answer}
 
             When replying with text (not calling a tool), respond with exactly one line of valid JSON: {"response": "<your reply>", "memory": "<what to remember or empty string>"}. No markdown, no code fences.
-        `
-    }] }];
+        `;
+    const contents = [{ role: "user", parts: [{ text: prompt }] }];
     let current = await generateResponse(contents);
+    let rounds = 0;
     while (current.functionCalls?.length) {
-        // Replay the exact model parts, including opaque thought signatures.
-        const parts = current.functionCalls.map(({ name, args, id }) => ({
-            functionResponse: {
-                name,
-                ...(id != null ? { id } : {}),
-                response: { output: executeCommand(name, args) },
-            },
-        }));
+        if (rounds >= maxToolRounds) {
+            current = { text: "Tool execution stopped after reaching the round limit." };
+            break;
+        }
+        rounds++;
+        const parts = current.functionCalls.map(({ name, args, id }) => {
+            const result = executeCommand(name, args ?? {});
+            return {
+                functionResponse: {
+                    name,
+                    ...(id != null ? { id } : {}),
+                    response: result?.error ? result : { output: result },
+                },
+            };
+        });
         contents.push(current.modelTurn, { role: "user", parts });
         current = await generateResponse(contents);
     }
-
     const text = current.text;
     if (text != null) console.log(text);
 }
