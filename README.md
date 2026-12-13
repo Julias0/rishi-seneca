@@ -61,6 +61,10 @@ Then type at the **Type here...** prompt. The assistant will reply and may invok
 - `zod` — response validation
 - `zod-to-json-schema` — (optional) schema conversion
 
+## Tests
+
+Run `npm ci` and `npm test` with Node 24. Tests run offline without a Gemini key.
+
 ## License
 
 ISC
