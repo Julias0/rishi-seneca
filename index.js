@@ -58,7 +58,9 @@ const generateResponse = async (contents) => {
     if (memory?.trim()) memoryService.add("assistantMemory", memory.trim());
     if (text != null) memoryService.add("assistantResponse", text);
 
-    return { text, memory, functionCalls };
+    // Gemini needs the original model reply, including signed parts, before the tool results.
+    const modelTurn = response.candidates?.[0]?.content;
+    return { text, memory, functionCalls, modelTurn };
 };
 
 const maxToolRounds = 10;
@@ -70,18 +72,16 @@ while (true) {
 
     const history = memoryService.getHistory().join("\n");
     memoryService.add("userMessage", answer);
-    const response = await generateResponse([
-        `
+    const prompt = `
             You are given the following conversation history:
             ${history}
 
             The user has asked: ${answer}
 
             ${replyFormat}
-        `
-    ]);
-
-    let current = response;
+        `;
+    const contents = [{ role: "user", parts: [{ text: prompt }] }];
+    let current = await generateResponse(contents);
     let rounds = 0;
     while (current.functionCalls?.length) {
         if (rounds >= maxToolRounds) {
@@ -89,16 +89,18 @@ while (true) {
             break;
         }
         rounds++;
-        const results = current.functionCalls.map(({ name, args }) => ({
-            name,
-            args: args ?? {},
-            result: executeCommand(name, args),
-        }));
-        current = await generateResponse([
-            `Conversation history: ${memoryService.getHistory()}
-            Tool results in request order: ${JSON.stringify(results)}
-            Call more tools if needed. Otherwise, ${replyFormat}`
-        ]);
+        const parts = current.functionCalls.map(({ name, args, id }) => {
+            const result = executeCommand(name, args ?? {});
+            return {
+                functionResponse: {
+                    name,
+                    ...(id != null ? { id } : {}),
+                    response: result?.error ? result : { output: result },
+                },
+            };
+        });
+        contents.push(current.modelTurn, { role: "user", parts });
+        current = await generateResponse(contents);
     }
     const text = current.text;
     if (text != null) console.log(text);
