@@ -56,7 +56,7 @@ const generateResponse = async (contents) => {
     if (memory != null) memoryService.add("assistantMemory", memory);
     if (text != null) memoryService.add("assistantResponse", text);
 
-    return { text, memory, functionCalls };
+    return { text, memory, functionCalls, modelTurn: response.candidates?.[0]?.content };
 };
 
 while (true) {
@@ -65,7 +65,7 @@ while (true) {
     });
 
     memoryService.add("userMessage", answer);
-    const response = await generateResponse([
+    const contents = [{ role: "user", parts: [{ text:
         `
             You are given the following conversation history:
             ${memoryService.getHistory()}
@@ -74,38 +74,21 @@ while (true) {
 
             When replying with text (not calling a tool), respond with exactly one line of valid JSON: {"response": "<your reply>", "memory": "<what to remember or empty string>"}. No markdown, no code fences.
         `
-    ]);
-
-    let text = response.text;
-    console.log(response);
-    if (response.functionCalls) {
-        let newCommand = response.functionCalls[0];
-        do {
-            console.log('inside function calls', newCommand.name, newCommand.args);
-            const result = executeCommand(newCommand.name, newCommand.args);
-            console.log('result', result);
-            const newResponse = await generateResponse([
-                `
-                    You are given the following conversation history:
-                    ${memoryService.getHistory()}
-
-                    You are currently executing the following tool: ${newCommand.name} with the following arguments: ${JSON.stringify(newCommand.arguments)}
-                    The result of the tool execution is: ${result}
-                    When replying with text (not calling a tool), respond with exactly one line of valid JSON: {"response": "<your reply>", "memory": "<what to remember or empty string>"}. No markdown, no code fences.
-                `
-            ]);
-            
-
-
-            if (newResponse.functionCalls) {
-                newCommand = newResponse.functionCalls[0];
-            } else {
-                newCommand = null;
-                text = newResponse.text;
-            }
-
-        } while (newCommand);
+    }] }];
+    let current = await generateResponse(contents);
+    while (current.functionCalls?.length) {
+        // Replay the exact model parts, including opaque thought signatures.
+        const parts = current.functionCalls.map(({ name, args, id }) => ({
+            functionResponse: {
+                name,
+                ...(id != null ? { id } : {}),
+                response: { output: executeCommand(name, args) },
+            },
+        }));
+        contents.push(current.modelTurn, { role: "user", parts });
+        current = await generateResponse(contents);
     }
 
+    const text = current.text;
     if (text != null) console.log(text);
 }
