@@ -5,11 +5,16 @@ import { runCli } from "../fixtures/run-cli.js";
 process.env.MAX_MEMORY_ENTRIES = "8";
 process.env.MAX_SUMMARY_CHARS = "18";
 
-test("summarize before the next question without exposing tools to the summary request", async () => {
+function runSummary(summary) {
     const questions = Array.from({ length: 5 }, (_, i) => "question-" + i);
     const replies = questions.slice(0, 4).map((_, i) => ({ text: "reply-" + i }));
-    const requests = await runCli([...replies, { text: '{"summary":"Keep this decision"}' },
-        { text: "done" }], questions);
+    return runCli([...replies, { text: JSON.stringify(summary) }, { text: "done" }], questions);
+}
+
+test("use the reply model without tools and apply both configured limits", async () => {
+    const requests = await runSummary("Keep this decision");
+    assert.ok(requests[0].model);
+    assert.equal(requests[4].model, requests[0].model);
     assert.equal(requests[4].config.tools, undefined);
     assert.match(requests[4].config.systemInstruction, /at most 18 characters/);
     assert.equal(JSON.parse(requests[4].contents).length, 2);
@@ -20,9 +25,6 @@ test("summarize before the next question without exposing tools to the summary r
 });
 
 test("keep the original history when a summary exceeds the configured limit", async () => {
-    const questions = Array.from({ length: 5 }, (_, i) => "question-" + i);
-    const replies = questions.slice(0, 4).map((_, i) => ({ text: "reply-" + i }));
-    const requests = await runCli([...replies, { text: '{"summary":"This is too long for the limit"}' },
-        { text: "done" }], questions);
+    const requests = await runSummary("This is too long for the limit");
     assert.match(JSON.stringify(requests[5].contents), /question-0/);
 });
