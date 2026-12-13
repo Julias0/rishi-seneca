@@ -59,16 +59,19 @@ const generateResponse = async (contents) => {
     return { text, memory, functionCalls };
 };
 
+const maxToolRounds = 10;
+
 while (true) {
     const answer = await input({
         message: "Type here...",
     });
 
+    const history = memoryService.getHistory().join("\n");
     memoryService.add("userMessage", answer);
     const response = await generateResponse([
         `
             You are given the following conversation history:
-            ${memoryService.getHistory()}
+            ${history}
 
             The user has asked: ${answer}
 
@@ -77,10 +80,16 @@ while (true) {
     ]);
 
     let current = response;
+    let rounds = 0;
     while (current.functionCalls?.length) {
+        if (rounds >= maxToolRounds) {
+            current = { text: "Tool execution stopped after reaching the round limit." };
+            break;
+        }
+        rounds++;
         const results = current.functionCalls.map(({ name, args }) => ({
             name,
-            args,
+            args: args ?? {},
             result: executeCommand(name, args),
         }));
         current = await generateResponse([
