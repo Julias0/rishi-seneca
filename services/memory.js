@@ -1,3 +1,4 @@
+import { MAX_MEMORY_ENTRIES, MAX_SUMMARY_CHARS, RECENT_ENTRIES } from "./memory-config.js";
 import fs from "fs";
 import { randomUUID } from "node:crypto";
 import path from "path";
@@ -22,11 +23,11 @@ export const memoryService = {
   },
   async compact(summarize) {
     const entries = this.data.filter(Boolean);
-    if (entries.length < 20) return;
+    if (entries.length < MAX_MEMORY_ENTRIES) return;
 
-    const recent = entries.slice(-6);
-    const summary = await summarize(entries.slice(0, -6));
-    if (typeof summary !== "string" || summary.length > 2000) {
+    const recent = entries.slice(-RECENT_ENTRIES);
+    const summary = await summarize(entries.slice(0, -RECENT_ENTRIES));
+    if (typeof summary !== "string" || summary.length > MAX_SUMMARY_CHARS) {
       throw new Error("Invalid memory summary");
     }
 

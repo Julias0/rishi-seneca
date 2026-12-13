@@ -5,7 +5,7 @@ A CLI chatbot that speaks as **Seneca the Younger**—Stoic philosopher and deve
 ## Features
 
 - **Stoic persona** — Replies are guided by a system prompt in `SOUL.md`: concise, opinionated, and developer-savvy.
-- **Conversation memory** — Messages are logged to `memory.txt`. Seneca can also save a note for a lasting preference, decision, or useful fact. Routine exchanges need no note. Before a new turn, if history contains at least 20 entries, Seneca asks Gemini to summarize all but the latest six. A successful summary replaces older entries in `memory.txt`. If nothing is worth keeping, only the six recent entries remain. A failed summary leaves the log intact.
+- **Conversation memory** — Recent messages and “what to remember” are persisted to `memory.txt` and reused in context.
 - **Tool use** — The model can call:
   - `read_file` — read a file by path
   - `list_files` — list entries in a directory
@@ -40,6 +40,17 @@ npm start
 ```
 
 Then type at the **Type here...** prompt. The assistant will reply and may invoke file-system tools; tool results are fed back until it returns a final text response.
+
+## Conversation summaries
+
+Before each question, Seneca checks the number of entries in `memory.txt`. At the threshold it keeps the latest six entries verbatim and asks Gemini to summarize the rest. A valid summary replaces the older entries on disk. An empty summary removes them. If summarization fails or the result is too long, the existing history stays intact.
+
+Set these optional values in the environment or `.env` before starting the CLI. Missing or invalid values use the defaults.
+
+| Setting | Default | Meaning |
+| --- | ---: | --- |
+| `MAX_MEMORY_ENTRIES` | 20 | Summarize at this many entries. Minimum 8, so six recent entries and one summary fit below the threshold. |
+| `MAX_SUMMARY_CHARS` | 2000 | Maximum characters in the summary. Minimum 1. |
 
 ## Project structure
 

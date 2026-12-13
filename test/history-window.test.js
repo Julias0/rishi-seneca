@@ -17,6 +17,8 @@ async function inWorkspace(t) {
 
 test("compact older history only after a valid summary and preserve recent entries", async t => {
     await inWorkspace(t);
+    delete process.env.MAX_MEMORY_ENTRIES;
+    delete process.env.MAX_SUMMARY_CHARS;
     const { memoryService: memory } = await import("../services/memory.js");
     for (let i = 0; i < 19; i++) memory.add("userMessage", String(i));
     await memory.compact(() => assert.fail("too early"));
