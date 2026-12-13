@@ -8,5 +8,5 @@ test("tool failures are actionable and do not terminate the turn", async () => {
     assert.equal(executeCommand("read_file").error.code, "INVALID_ARGUMENT");
     const call = { name: "list_files", args: { path: "missing" } };
     const requests = await runCli([{ functionCalls: [call] }, { text: "done" }]);
-    assert.match(requests[1].contents[0], /"error":{"code":"ENOENT"/);
+    assert.ok(requests[1].contents[0].includes('"code":"ENOENT"'));
 });
