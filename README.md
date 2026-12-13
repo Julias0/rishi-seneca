@@ -41,6 +41,17 @@ npm start
 
 Then type at the **Type here...** prompt. The assistant will reply and may invoke file-system tools; tool results are fed back until it returns a final text response.
 
+## Conversation summaries
+
+Before each question, Seneca checks the number of entries in `memory.txt`. At the threshold it keeps the latest six entries verbatim and asks Gemini to summarize the rest. A valid summary replaces the older entries on disk. An empty summary removes them. If summarization fails or the result is too long, the existing history stays intact.
+
+Set these optional values in the environment or `.env` before starting the CLI. Missing or invalid values use the defaults.
+
+| Setting | Default | Meaning |
+| --- | ---: | --- |
+| `MAX_MEMORY_ENTRIES` | 20 | Summarize at this many entries. Minimum 8, so six recent entries and one summary fit below the threshold. |
+| `MAX_SUMMARY_CHARS` | 2000 | Maximum characters in the summary. Minimum 1. |
+
 ## Project structure
 
 | Path | Purpose |

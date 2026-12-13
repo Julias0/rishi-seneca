@@ -1,4 +1,6 @@
+import { limits, RECENT_ENTRIES } from "../config.js";
 import fs from "fs";
+import { randomUUID } from "node:crypto";
 import path from "path";
 
 const memoryFilePath = path.join(process.cwd(), "memory.txt");
@@ -24,6 +26,28 @@ export const memoryService = {
   },
   getHistory() {
     return this.data;
+  },
+  async compact(summarize) {
+    const entries = this.data.filter(Boolean);
+    if (entries.length < limits.MAX_MEMORY_ENTRIES) return;
+
+    const recent = entries.slice(-RECENT_ENTRIES);
+    const summary = await summarize(entries.slice(0, -RECENT_ENTRIES));
+    if (typeof summary !== "string" || summary.length > limits.MAX_SUMMARY_CHARS) {
+      throw new Error("Invalid memory summary");
+    }
+
+    const note = summary.trim().replace(/[\r\n]+/g, " ");
+    const next = note ? [`role: summary, message: ${note}`, ...recent] : recent;
+    const temp = `${memoryFilePath}.${randomUUID()}.tmp`;
+    try {
+      const lines = next.map(entry => entry.replace(/\n/g, "\t"));
+      fs.writeFileSync(temp, lines.join("\n") + "\n", { flag: "wx", mode: 0o600 });
+      fs.renameSync(temp, memoryFilePath);
+      this.data = next;
+    } finally {
+      fs.rmSync(temp, { force: true });
+    }
   },
   load() {
     if (fs.existsSync(memoryFilePath)) {
