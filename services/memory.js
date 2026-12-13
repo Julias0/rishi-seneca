@@ -21,6 +21,12 @@ export const memoryService = {
       fs.appendFileSync(memoryFilePath, line.split('\n').join('\t') + "\n");
     }
   },
+  clear() {
+    this.data = [];
+  },
+  getHistory() {
+    return this.data;
+  },
   async compact(summarize) {
     const entries = this.data.filter(Boolean);
     if (entries.length < MAX_MEMORY_ENTRIES) return;
@@ -42,12 +48,6 @@ export const memoryService = {
     } finally {
       fs.rmSync(temp, { force: true });
     }
-  },
-  clear() {
-    this.data = [];
-  },
-  getHistory() {
-    return this.data;
   },
   load() {
     if (fs.existsSync(memoryFilePath)) {
