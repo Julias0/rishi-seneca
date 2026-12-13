@@ -59,6 +59,8 @@ const generateResponse = async (contents) => {
     return { text, memory, functionCalls };
 };
 
+const maxToolRounds = 10;
+
 while (true) {
     const answer = await input({
         message: "Type here...",
@@ -78,7 +80,13 @@ while (true) {
     ]);
 
     let current = response;
+    let rounds = 0;
     while (current.functionCalls?.length) {
+        if (rounds >= maxToolRounds) {
+            current = { text: "Tool execution stopped after reaching the round limit." };
+            break;
+        }
+        rounds++;
         const results = current.functionCalls.map(({ name, args }) => ({
             name,
             args: args ?? {},
