@@ -64,11 +64,12 @@ while (true) {
         message: "Type here...",
     });
 
+    const history = memoryService.getHistory().join("\n");
     memoryService.add("userMessage", answer);
     const response = await generateResponse([
         `
             You are given the following conversation history:
-            ${memoryService.getHistory()}
+            ${history}
 
             The user has asked: ${answer}
 
