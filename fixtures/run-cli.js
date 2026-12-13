@@ -34,7 +34,7 @@ export async function runCli(replies, questions = ["unique question"]) {
     try {
         process.chdir(dir);
         fs.writeFileSync("SOUL.md", "test");
-        await assert.rejects(import("../index.js"), error => error === stop);
+        await assert.rejects(import("../index.js?scenario=" + encodeURIComponent(dir)), error => error === stop);
         return requests;
     } finally {
         hooks.deregister();
