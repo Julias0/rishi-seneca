@@ -1,4 +1,21 @@
 import fs from 'fs';
+import path from 'node:path';
+
+const workspace = fs.realpathSync(process.cwd());
+
+function insideWorkspace(target) {
+    const relative = path.relative(workspace, target);
+    return relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative);
+}
+
+function workspacePath(input) {
+    const target = path.resolve(workspace, input);
+    if (insideWorkspace(target)) {
+        const canonical = fs.realpathSync(target);
+        if (insideWorkspace(canonical)) return canonical;
+    }
+    throw new Error('Path outside workspace');
+}
 
 // Use parametersJsonSchema (JSON Schema) so the API gets type: "object" at the root.
 // The Gemini API rejects parameters.properties/required unless root has type OBJECT.
@@ -64,11 +81,11 @@ export const fileSystemFunctions = [
 
 export const executeCommand = (name, input) => {
     if (name === "read_file") {
-        return fs.readFileSync(input.path, "utf8");
+        return fs.readFileSync(workspacePath(input.path), "utf8");
     } else if (name === "list_files") {
-        return fs.readdirSync(input.path);
+        return fs.readdirSync(workspacePath(input.path));
     } else if (name === "present_directory") {
-        return `Current directory: ${process.cwd()}`;
+        return `Current directory: ${workspace}`;
     } else {
         return "Command not found";
     }
