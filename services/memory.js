@@ -1,25 +1,45 @@
 import fs from "fs";
+import { randomUUID } from "node:crypto";
 import path from "path";
 
 const memoryFilePath = path.join(process.cwd(), "memory.txt");
-
-const maxEntries = 40;
-const maxCharacters = 2000;
 
 export const memoryService = {
   data: [],
   add(role, message) {
     if (message && message.length > 0) {
       const line = `role: ${role}, message: ${message}`;
-      const entry = line.slice(0, maxCharacters);
 
-      if (this.data.includes(entry)) {
+      if (this.data.includes(line)) {
         return;
       }
 
-      this.data.push(entry);
-      if (this.data.length > maxEntries) this.data.shift();
+      this.data.push(
+        line
+      );
       fs.appendFileSync(memoryFilePath, line.split('\n').join('\t') + "\n");
+    }
+  },
+  async compact(summarize) {
+    const entries = this.data.filter(Boolean);
+    if (entries.length < 20) return;
+
+    const recent = entries.slice(-6);
+    const summary = await summarize(entries.slice(0, -6));
+    if (typeof summary !== "string" || summary.length > 2000) {
+      throw new Error("Invalid memory summary");
+    }
+
+    const note = summary.trim().replace(/[\r\n]+/g, " ");
+    const next = note ? [`role: summary, message: ${note}`, ...recent] : recent;
+    const temp = `${memoryFilePath}.${randomUUID()}.tmp`;
+    try {
+      const lines = next.map(entry => entry.replace(/\n/g, "\t"));
+      fs.writeFileSync(temp, lines.join("\n") + "\n", { flag: "wx", mode: 0o600 });
+      fs.renameSync(temp, memoryFilePath);
+      this.data = next;
+    } finally {
+      fs.rmSync(temp, { force: true });
     }
   },
   clear() {
@@ -30,8 +50,7 @@ export const memoryService = {
   },
   load() {
     if (fs.existsSync(memoryFilePath)) {
-      this.data = fs.readFileSync(memoryFilePath, "utf8").split("\n")
-        .filter(Boolean).slice(-maxEntries).map(line => line.slice(0, maxCharacters));
+      this.data = fs.readFileSync(memoryFilePath, "utf8").split("\n");
     }
   },
 };
