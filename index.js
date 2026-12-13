@@ -81,7 +81,7 @@ while (true) {
     while (current.functionCalls?.length) {
         const results = current.functionCalls.map(({ name, args }) => ({
             name,
-            args,
+            args: args ?? {},
             result: executeCommand(name, args),
         }));
         current = await generateResponse([
