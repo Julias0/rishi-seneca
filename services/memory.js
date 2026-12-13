@@ -20,6 +20,7 @@ export const memoryService = {
     }
   },
   clear() {
+    fs.writeFileSync(memoryFilePath, "", "utf8");
     this.data = [];
   },
   getHistory() {
@@ -27,7 +28,7 @@ export const memoryService = {
   },
   load() {
     if (fs.existsSync(memoryFilePath)) {
-      this.data = fs.readFileSync(memoryFilePath, "utf8").split("\n");
+      this.data = fs.readFileSync(memoryFilePath, "utf8").split("\n").filter(Boolean);
     }
   },
 };
