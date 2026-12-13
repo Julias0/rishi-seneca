@@ -23,11 +23,14 @@ export async function runCli(replies, questions = ["unique question"]) {
     };
     const hooks = registerHooks({
         resolve(name, context, next) {
+            if (name === "./services/memory.js") {
+                return next(name + "?scenario=" + encodeURIComponent(dir), context);
+            }
             const source = {
                 "@inquirer/prompts": "export const input = globalThis.scenario.input",
                 "@google/genai": "export class GoogleGenAI { models = globalThis.scenario }",
             }[name];
-            return source ? { shortCircuit: true, url: "data:text/javascript," + encodeURIComponent(source) }
+            return source ? { shortCircuit: true, url: "data:text/javascript," + encodeURIComponent(source) + "#" + encodeURIComponent(dir) }
                 : next(name, context);
         },
     });
