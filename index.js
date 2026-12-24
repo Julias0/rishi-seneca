@@ -6,7 +6,7 @@ import { responseSchema } from "./services/response_format.js";
 import { fileSystemFunctions, executeCommand } from "./skills/file_system.js";
 import { API_KEY, MODEL, limits } from "./config.js";
 
-const SOUL = fs.readFileSync("SOUL.md", "utf8");
+const SOUL = fs.readFileSync(new URL("./soul.md", import.meta.url), "utf8");
 
 const ai = new GoogleGenAI({ apiKey: API_KEY });
 
