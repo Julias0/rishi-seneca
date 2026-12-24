@@ -21,9 +21,6 @@ export const memoryService = {
       fs.appendFileSync(memoryFilePath, line.split('\n').join('\t') + "\n");
     }
   },
-  clear() {
-    this.data = [];
-  },
   getHistory() {
     return this.data;
   },
